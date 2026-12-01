@@ -1,0 +1,250 @@
+import webpush from "web-push";
+import { isLang, translator, type Lang } from "../i18n/core";
+import {
+  CLASS_NOTIFY_BEFORE_MIN,
+  classReminderText,
+  type DueClassReminder,
+} from "../notifications";
+import { expandTimetables } from "../timetable";
+import { readData, updateData } from "./db";
+import { listMyTimetables } from "./timetables";
+
+/**
+ * プッシュ通知 (アプリを閉じていても届く通知)。
+ *
+ * - ブラウザごとの「通知の届け先」(PushSubscription) を学籍番号ごとに保存する
+ * - 定期実行 (/api/cron/class-reminders) から sendClassReminders を呼び、
+ *   授業の 5 分前と開始時刻に通知を送る
+ */
+
+export type StoredSubscription = {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  /** 通知の文言の言語 */
+  lang: Lang;
+  updatedAt: string;
+};
+
+type Subscriptions = Record<string, StoredSubscription[]>;
+const SUBS = "push-subscriptions";
+/** 送った通知の記録 (同じ通知を二度送らないため) */
+const SENT = "push-sent";
+const SENT_KEEP_MS = 2 * 24 * 60 * 60 * 1000;
+
+/** 開始のお知らせを、開始から何分後まで送るか (定期実行が少し遅れても届くように) */
+const START_GRACE_MIN = 10;
+/** 「5分前」の判定に持たせる余裕 (定期実行のずれの分) */
+const BEFORE_SLACK_MIN = 0.5;
+
+const TIME_ZONE = "Asia/Tokyo";
+
+export function pushConfigured(): boolean {
+  return Boolean(
+    process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY,
+  );
+}
+
+let vapidReady = false;
+function setupVapid() {
+  if (vapidReady) return;
+  webpush.setVapidDetails(
+    process.env.VAPID_SUBJECT || "https://kizunatekku-app-j5f2.vercel.app",
+    process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
+    process.env.VAPID_PRIVATE_KEY!,
+  );
+  vapidReady = true;
+}
+
+/** 受け取った値が PushSubscription の形なら、保存用に整える */
+export function parseSubscription(
+  value: unknown,
+  lang: unknown,
+): StoredSubscription | null {
+  const v = value as {
+    endpoint?: unknown;
+    keys?: { p256dh?: unknown; auth?: unknown };
+  } | null;
+  if (
+    !v ||
+    typeof v.endpoint !== "string" ||
+    !v.endpoint.startsWith("https://") ||
+    v.endpoint.length > 1000 ||
+    typeof v.keys?.p256dh !== "string" ||
+    typeof v.keys?.auth !== "string"
+  )
+    return null;
+  return {
+    endpoint: v.endpoint,
+    keys: { p256dh: v.keys.p256dh, auth: v.keys.auth },
+    lang: isLang(lang) ? lang : "ja",
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/** この端末への通知を、ログイン中の人として登録する (同じ端末の前の登録は置き換える) */
+export function savePushSubscription(studentId: string, sub: StoredSubscription) {
+  return updateData<Subscriptions, void>(SUBS, {}, (all) => {
+    const value: Subscriptions = {};
+    for (const [id, list] of Object.entries(all)) {
+      const rest = list.filter((s) => s.endpoint !== sub.endpoint);
+      if (rest.length > 0) value[id] = rest;
+    }
+    value[studentId] = [...(value[studentId] ?? []), sub].slice(-10);
+    return { value, result: undefined };
+  });
+}
+
+export function deletePushSubscription(endpoint: string) {
+  return updateData<Subscriptions, void>(SUBS, {}, (all) => {
+    const value: Subscriptions = {};
+    for (const [id, list] of Object.entries(all)) {
+      const rest = list.filter((s) => s.endpoint !== endpoint);
+      if (rest.length > 0) value[id] = rest;
+    }
+    return { value, result: undefined };
+  });
+}
+
+/** 日本時間の今日の日付 (YYYY-MM-DD) と、0 時からの経過分 */
+function tokyoNow(now: Date): { dateKey: string; minutes: number } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: TIME_ZONE,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(now)
+      .map((p) => [p.type, p.value]),
+  );
+  return {
+    dateKey: `${parts.year}-${parts.month}-${parts.day}`,
+    minutes: Number(parts.hour) * 60 + Number(parts.minute) + Number(parts.second) / 60,
+  };
+}
+
+const toMinutes = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+};
+
+type Planned = {
+  studentId: string;
+  reminder: DueClassReminder;
+};
+
+/** いま通知すべき授業を、通知を登録している人ごとに調べる */
+async function plan(now: Date, subs: Subscriptions): Promise<Planned[]> {
+  const { dateKey, minutes } = tokyoNow(now);
+  const planned: Planned[] = [];
+  for (const studentId of Object.keys(subs)) {
+    const timetables = await listMyTimetables({ studentId, name: "" });
+    for (const cls of expandTimetables(timetables, dateKey, dateKey)) {
+      const diff = toMinutes(cls.start) - minutes; // 開始までの分
+      if (diff > 0 && diff <= CLASS_NOTIFY_BEFORE_MIN + BEFORE_SLACK_MIN) {
+        planned.push({
+          studentId,
+          reminder: {
+            key: `class|${cls.id}|${cls.start}|before`,
+            cls,
+            phase: "before",
+            minutesLeft: Math.min(
+              CLASS_NOTIFY_BEFORE_MIN,
+              Math.max(1, Math.round(diff)),
+            ),
+          },
+        });
+      } else if (diff <= 0 && diff > -START_GRACE_MIN) {
+        planned.push({
+          studentId,
+          reminder: {
+            key: `class|${cls.id}|${cls.start}|start`,
+            cls,
+            phase: "start",
+            minutesLeft: 0,
+          },
+        });
+      }
+    }
+  }
+  return planned;
+}
+
+export type SendResult = {
+  checkedUsers: number;
+  notifications: number;
+  delivered: number;
+  removed: number;
+  failed: number;
+  /** 何を送ったか (確認用) */
+  items: { studentId: string; key: string; title: string }[];
+};
+
+/** 定期実行から呼ぶ：授業の 5 分前・開始時刻の通知を送る */
+export async function sendClassReminders(
+  now = new Date(),
+  { dryRun = false } = {},
+): Promise<SendResult> {
+  const subs = await readData<Subscriptions>(SUBS, {});
+  const planned = await plan(now, subs);
+
+  // まだ送っていないものだけを選び、送ったことにして記録する (二重送信を防ぐ)
+  const toSend = dryRun
+    ? planned
+    : await updateData<Record<string, number>, Planned[]>(SENT, {}, (sent) => {
+        const t = now.getTime();
+        const value: Record<string, number> = {};
+        for (const [k, at] of Object.entries(sent)) {
+          if (t - at < SENT_KEEP_MS) value[k] = at;
+        }
+        const fresh: Planned[] = [];
+        for (const p of planned) {
+          const k = `${p.studentId}|${p.reminder.key}`;
+          if (value[k]) continue;
+          value[k] = t;
+          fresh.push(p);
+        }
+        return { value, result: fresh };
+      });
+
+  const result: SendResult = {
+    checkedUsers: Object.keys(subs).length,
+    notifications: toSend.length,
+    delivered: 0,
+    removed: 0,
+    failed: 0,
+    items: [],
+  };
+  if (toSend.length === 0) return result;
+  if (!dryRun) setupVapid();
+
+  const gone = new Set<string>();
+  for (const { studentId, reminder } of toSend) {
+    for (const sub of subs[studentId] ?? []) {
+      const { title, body } = classReminderText(reminder, translator(sub.lang));
+      if (sub === subs[studentId][0])
+        result.items.push({ studentId, key: reminder.key, title });
+      if (dryRun) continue;
+      try {
+        await webpush.sendNotification(
+          { endpoint: sub.endpoint, keys: sub.keys },
+          JSON.stringify({ title, body, tag: reminder.key, url: "/" }),
+          { TTL: 60 * 10, urgency: "high" },
+        );
+        result.delivered++;
+      } catch (err) {
+        const status = (err as { statusCode?: number }).statusCode;
+        // 届け先がもう無効 (アプリを消した・通知をやめた等)
+        if (status === 404 || status === 410) gone.add(sub.endpoint);
+        else result.failed++;
+      }
+    }
+  }
+  for (const endpoint of gone) await deletePushSubscription(endpoint);
+  result.removed = gone.size;
+  return result;
+}

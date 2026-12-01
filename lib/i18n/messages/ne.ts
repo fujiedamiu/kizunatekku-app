@@ -87,6 +87,11 @@ const ne: Messages = {
   "reminder.body": "{time} मा सुरु",
   "reminder.dismiss": "सूचना बन्द गर्नुहोस्",
   "classReminder.start": "कक्षा सुरु भयो। कृपया हाजिरी दर्ता गर्नुहोस्।",
+  "push.on": "एप बन्द भए पनि कक्षाको सूचना आउँछ।",
+  "push.needsInstall":
+    "iPhone/iPad मा Safari को Share बाट “Add to Home Screen” गर्नुहोस्, त्यो आइकनबाट खोलेर यो खोल्नुहोस्; त्यसपछि बन्द हुँदा पनि सूचना आउँछ।",
+  "push.failed":
+    "एप बन्द हुँदाको सूचना मिलाउन सकिएन। स्क्रिन खुला हुँदा भने सूचना आउँछ।",
 
   "color.blue": "निलो",
   "color.green": "हरियो",

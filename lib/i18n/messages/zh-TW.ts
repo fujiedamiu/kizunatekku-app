@@ -86,6 +86,11 @@ const zhTW: Messages = {
   "reminder.body": "{time} 開始",
   "reminder.dismiss": "關閉提醒",
   "classReminder.start": "上課了。請進行出席登記。",
+  "push.on": "即使關閉 App，也會收到上課提醒。",
+  "push.needsInstall":
+    "在 iPhone/iPad 上，請在 Safari 點「分享」→「加入主畫面」，從該圖示開啟後再開啟此功能，關閉時也能收到提醒。",
+  "push.failed":
+    "無法設定關閉時的提醒。開啟頁面期間仍會提醒。",
 
   "color.blue": "藍",
   "color.green": "綠",

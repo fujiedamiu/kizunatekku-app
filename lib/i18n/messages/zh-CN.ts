@@ -86,6 +86,11 @@ const zhCN: Messages = {
   "reminder.body": "{time} 开始",
   "reminder.dismiss": "关闭提醒",
   "classReminder.start": "上课了。请进行出勤登记。",
+  "push.on": "即使关闭应用，也会收到上课提醒。",
+  "push.needsInstall":
+    "在 iPhone/iPad 上，请在 Safari 中点“分享”→“添加到主屏幕”，从该图标打开后再开启，关闭时也能收到提醒。",
+  "push.failed":
+    "无法设置关闭时的提醒。打开页面期间仍会提醒。",
 
   "color.blue": "蓝",
   "color.green": "绿",

@@ -245,6 +245,14 @@ export function showSystemNotification(
     };
     return true;
   } catch {
-    return false;
+    // Android の Chrome などは画面から直接通知を出せないので、Service Worker 経由で出す
+    if (!("serviceWorker" in navigator)) return false;
+    void navigator.serviceWorker
+      .getRegistration("/sw.js")
+      .then((reg) =>
+        reg?.showNotification(title, { body, tag: key, icon: "/icon-192x192.png" }),
+      )
+      .catch(() => {});
+    return true;
   }
 }

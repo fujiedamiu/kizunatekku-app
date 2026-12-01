@@ -15,6 +15,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "キズナテック カレンダー",
   description: "予定を管理できるカレンダーアプリ",
+  appleWebApp: { capable: true, title: "キズナテック", statusBarStyle: "default" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

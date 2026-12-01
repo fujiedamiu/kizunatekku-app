@@ -86,6 +86,11 @@ const ko: Messages = {
   "reminder.body": "{time} 시작",
   "reminder.dismiss": "알림 닫기",
   "classReminder.start": "수업이 시작되었어요. 출석 등록을 해 주세요.",
+  "push.on": "앱을 닫아도 수업 알림이 와요.",
+  "push.needsInstall":
+    "iPhone·iPad에서는 Safari의 공유 버튼 → ‘홈 화면에 추가’ 후 그 아이콘으로 열어서 켜면, 닫아도 알림이 와요.",
+  "push.failed":
+    "닫혀 있을 때의 알림을 설정하지 못했어요. 화면을 열어 둔 동안에는 알려 드려요.",
 
   "color.blue": "파랑",
   "color.green": "초록",

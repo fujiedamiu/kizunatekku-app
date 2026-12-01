@@ -86,6 +86,11 @@ const vi: Messages = {
   "reminder.body": "Bắt đầu lúc {time}",
   "reminder.dismiss": "Đóng nhắc nhở",
   "classReminder.start": "Đã đến giờ học. Vui lòng điểm danh.",
+  "push.on": "Bạn sẽ nhận thông báo tiết học ngay cả khi đóng ứng dụng.",
+  "push.needsInstall":
+    "Trên iPhone/iPad, hãy bấm Chia sẻ trong Safari → “Thêm vào MH chính”, mở ứng dụng từ biểu tượng đó rồi bật mục này để nhận thông báo khi đóng.",
+  "push.failed":
+    "Không thể thiết lập thông báo khi đóng ứng dụng. Bạn vẫn nhận thông báo khi đang mở.",
 
   "color.blue": "Xanh dương",
   "color.green": "Xanh lá",

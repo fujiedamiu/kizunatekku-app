@@ -86,6 +86,11 @@ const en: Messages = {
   "reminder.body": "Starts at {time}",
   "reminder.dismiss": "Dismiss",
   "classReminder.start": "Class is starting. Please register your attendance.",
+  "push.on": "Class alerts will arrive even when the app is closed.",
+  "push.needsInstall":
+    "On iPhone/iPad, tap Share in Safari → “Add to Home Screen”, open the app from that icon and turn this on to get alerts while it is closed.",
+  "push.failed":
+    "Could not set up alerts for when the app is closed. You will still get alerts while it is open.",
 
   "color.blue": "Blue",
   "color.green": "Green",

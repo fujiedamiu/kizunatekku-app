@@ -10,10 +10,10 @@ import {
 import { askConfirm } from "@/lib/confirm-store";
 import {
   getClassNotify,
-  requestNotificationPermission,
   setClassNotify,
   subscribeClassNotify,
 } from "@/lib/notifications";
+import { disablePush, enablePush } from "@/lib/push-client";
 import type { CalendarKind } from "@/lib/events-store";
 import { LANGUAGES, useI18n } from "@/lib/i18n";
 import type { User } from "@/lib/user";
@@ -93,18 +93,31 @@ export default function AppMenu({
     getClassNotify,
     () => false,
   );
-  const [permissionNote, setPermissionNote] = useState<string | null>(null);
-  /** オンにするときに通知の許可を求める (ボタンを押した操作の中で呼ぶ必要がある) */
+  const [permissionNote, setPermissionNote] = useState<{
+    text: string;
+    ok: boolean;
+  } | null>(null);
+  /**
+   * オンにするときに通知の許可を求め、アプリを閉じていても届くプッシュ通知を登録する
+   * (ボタンを押した操作の中で呼ぶ必要がある)。オフにしたらプッシュ通知もやめる。
+   */
   const toggleClassNotify = async () => {
     const next = !classNotify;
     setClassNotify(next);
     setPermissionNote(null);
-    if (!next) return;
-    const permission = await requestNotificationPermission();
-    if (permission === "unsupported")
-      setPermissionNote(t("event.notifyUnsupported"));
-    else if (permission !== "granted")
-      setPermissionNote(t("event.notifyDenied"));
+    if (!next) {
+      await disablePush();
+      return;
+    }
+    const status = await enablePush(lang);
+    if (status === "on") setPermissionNote({ text: t("push.on"), ok: true });
+    else if (status === "needsInstall")
+      setPermissionNote({ text: t("push.needsInstall"), ok: false });
+    else if (status === "denied")
+      setPermissionNote({ text: t("event.notifyDenied"), ok: false });
+    else if (status === "unsupported")
+      setPermissionNote({ text: t("event.notifyUnsupported"), ok: false });
+    else setPermissionNote({ text: t("push.failed"), ok: false });
   };
 
   return (
@@ -239,8 +252,14 @@ export default function AppMenu({
                 </button>
               )}
               {user && classNotify && permissionNote && (
-                <p className="px-3 text-xs text-amber-700 dark:text-amber-400">
-                  {permissionNote}
+                <p
+                  className={`px-3 text-xs ${
+                    permissionNote.ok
+                      ? "text-blue-700 dark:text-blue-300"
+                      : "text-amber-700 dark:text-amber-400"
+                  }`}
+                >
+                  {permissionNote.text}
                 </p>
               )}
             </section>

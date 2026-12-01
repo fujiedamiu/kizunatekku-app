@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { errorFromResponse } from "./errors";
 import { setEventsUser } from "./events-store";
+import { disablePush } from "./push-client";
 import { clearTimetables } from "./timetable-store";
 import type { User } from "./user";
 
@@ -70,6 +71,8 @@ export const register = (name: string, studentId: string) =>
 export const login = (studentId: string) => post({ mode: "login", studentId });
 
 export async function logout() {
+  // 同じ端末を別の人が使っても、前の人の授業の通知が届かないようにする
+  await disablePush();
   await fetch("/api/auth", { method: "DELETE" }).catch(() => {});
   set({ status: "guest" });
 }

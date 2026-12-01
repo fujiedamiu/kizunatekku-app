@@ -93,6 +93,11 @@ const ja = {
   "reminder.body": "{time} 開始",
   "reminder.dismiss": "お知らせを閉じる",
   "classReminder.start": "授業開始です。出席登録を行ってください",
+  "push.on": "アプリを閉じていても、授業の通知が届きます。",
+  "push.needsInstall":
+    "iPhone・iPadでは、Safariの共有ボタンから「ホーム画面に追加」し、そのアイコンから開いてオンにすると、閉じていても通知が届きます。",
+  "push.failed":
+    "閉じているときの通知を設定できませんでした。画面を開いている間は通知します。",
 
   // 色
   "color.blue": "青",

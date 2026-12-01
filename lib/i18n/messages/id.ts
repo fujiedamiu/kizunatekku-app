@@ -87,6 +87,11 @@ const id: Messages = {
   "reminder.body": "Mulai pukul {time}",
   "reminder.dismiss": "Tutup pengingat",
   "classReminder.start": "Kelas dimulai. Silakan lakukan presensi.",
+  "push.on": "Notifikasi kelas tetap masuk meskipun aplikasi ditutup.",
+  "push.needsInstall":
+    "Di iPhone/iPad, ketuk Bagikan di Safari → “Tambah ke Layar Utama”, buka dari ikon itu lalu aktifkan agar notifikasi tetap masuk saat ditutup.",
+  "push.failed":
+    "Gagal mengatur notifikasi saat aplikasi ditutup. Notifikasi tetap muncul selama aplikasi dibuka.",
 
   "color.blue": "Biru",
   "color.green": "Hijau",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   COLORS,
   compareEvents,
@@ -19,6 +19,8 @@ import {
   type CalendarKind,
 } from "@/lib/events-store";
 import { logout } from "@/lib/auth-store";
+import { getClassNotify } from "@/lib/notifications";
+import { syncPush } from "@/lib/push-client";
 import { useI18n, type Translate } from "@/lib/i18n";
 import { expandTimetables, type ClassOccurrence } from "@/lib/timetable";
 import { useMyTimetables } from "@/lib/timetable-store";
@@ -68,8 +70,14 @@ export default function Calendar({
   user: User | null;
   onLogin?: () => void;
 }) {
-  const { t, longDate, monthTitle, weekdayShort } = useI18n();
+  const { t, lang, longDate, monthTitle, weekdayShort } = useI18n();
   const guest = !user;
+
+  // 授業の通知をオンにしている端末は、起動時 (と言語を変えたとき) に
+  // 閉じていても届く通知の登録をサーバーと合わせる
+  useEffect(() => {
+    if (!guest && getClassNotify()) void syncPush(lang);
+  }, [guest, lang]);
   const storedKind = useCalendarKind();
   const kind: CalendarKind = guest ? "shared" : storedKind;
   const { events, error } = useEvents(kind);
