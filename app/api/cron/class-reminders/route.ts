@@ -23,7 +23,11 @@ async function handle(request: Request) {
   if (!secret || !pushConfigured()) {
     return Response.json({ error: "not configured" }, { status: 503 });
   }
-  if (request.headers.get("authorization") !== `Bearer ${secret}`) {
+  // 「Bearer」のあとのスペースの数や前後の空白が違っても受け付ける
+  const token = (request.headers.get("authorization") ?? "")
+    .trim()
+    .replace(/^Bearer\s+/i, "");
+  if (token !== secret) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
   const url = new URL(request.url);
