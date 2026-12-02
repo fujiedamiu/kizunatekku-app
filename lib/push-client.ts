@@ -7,6 +7,13 @@ import type { Lang } from "./i18n/core";
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 const SW_URL = "/sw.js";
 
+/**
+ * この端末でサーバーからのプッシュ通知を受け取る状態か。
+ * true の間は、画面側からは授業の通知を出さない (同じ通知が重なって届かないように)。
+ */
+let pushActive = false;
+export const isPushActive = () => pushActive;
+
 export type PushStatus =
   | "on"
   /** このブラウザはプッシュ通知に対応していない */
@@ -81,8 +88,10 @@ export async function enablePush(lang: Lang): Promise<PushStatus> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ subscription: sub.toJSON(), lang }),
     });
+    pushActive = res.ok;
     return res.ok ? "on" : "failed";
   } catch {
+    pushActive = false;
     return "failed";
   }
 }
@@ -99,6 +108,7 @@ export async function syncPush(lang: Lang): Promise<void> {
 
 /** この端末へのプッシュ通知をやめる */
 export async function disablePush(): Promise<void> {
+  pushActive = false;
   if (!pushSupported()) return;
   try {
     const reg = await navigator.serviceWorker.getRegistration(SW_URL);

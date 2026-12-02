@@ -16,6 +16,7 @@ import {
   type DueClassReminder,
   type DueReminder,
 } from "@/lib/notifications";
+import { isPushActive } from "@/lib/push-client";
 import { expandTimetables, type Timetable } from "@/lib/timetable";
 
 const CHECK_MS = 20_000;
@@ -91,8 +92,12 @@ export default function ReminderWatcher({
         const classes = expandTimetables(cur.timetables, today, today);
         for (const r of dueClassReminders(classes, now)) {
           if (!markSent(r.key)) continue;
-          const { title, body } = classReminderText(r, cur.t);
-          showSystemNotification(r.key, title, body);
+          // プッシュ通知を受け取る端末では、サーバーから同じ通知が届くので画面からは出さない
+          // (画面右下のお知らせだけ出す)
+          if (!isPushActive()) {
+            const { title, body } = classReminderText(r, cur.t);
+            showSystemNotification(r.key, title, body);
+          }
           found.push({ type: "class", key: r.key, reminder: r });
         }
       }
