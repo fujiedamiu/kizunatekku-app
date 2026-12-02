@@ -1,12 +1,24 @@
 import { connection } from "next/server";
 import { readData, updateData } from "@/lib/server/db";
-import { pushConfigured, sendClassReminders } from "@/lib/server/push";
+import {
+  pushConfigured,
+  scheduleExactRuns,
+  sendClassReminders,
+} from "@/lib/server/push";
 
 /** 定期実行が動いているか確かめるための記録 */
 type CronStatus = {
   lastRunAt?: string;
   lastResult?: { notifications: number; delivered: number; failed: number };
   runs?: number;
+  /** 時刻ちょうどの予約で呼ばれた最後の回 */
+  lastExactRun?: {
+    scheduledAt: string;
+    ranAt: string;
+    lateSeconds: number;
+    notifications: number;
+    delivered: number;
+  };
 };
 const STATUS = "cron-status";
 
@@ -37,7 +49,11 @@ async function handle(request: Request) {
     return Response.json({ error: "invalid now" }, { status: 400 });
   }
   const dryRun = url.searchParams.get("dryRun") === "1";
+  // 予約した時刻ちょうどの呼び出しなら、その予約時刻 (ミリ秒)
+  const exactAt = Number(request.headers.get("x-exact-at")) || null;
   const result = await sendClassReminders(now, { dryRun });
+  // 少し先の通知時刻を、時刻ちょうどに呼んでもらうよう予約する
+  const schedule = await scheduleExactRuns(url.origin, now, { dryRun });
 
   let status: CronStatus;
   if (dryRun) {
@@ -45,6 +61,7 @@ async function handle(request: Request) {
   } else {
     status = await updateData<CronStatus, CronStatus>(STATUS, {}, (s) => {
       const value: CronStatus = {
+        ...s,
         lastRunAt: new Date().toISOString(),
         lastResult: {
           notifications: result.notifications,
@@ -53,12 +70,22 @@ async function handle(request: Request) {
         },
         runs: (s.runs ?? 0) + 1,
       };
+      if (exactAt) {
+        value.lastExactRun = {
+          scheduledAt: new Date(exactAt).toISOString(),
+          ranAt: now.toISOString(),
+          // 予約時刻からどれだけ遅れて呼ばれたか (秒)
+          lateSeconds: Math.round((now.getTime() - exactAt) / 100) / 10,
+          notifications: result.notifications,
+          delivered: result.delivered,
+        };
+      }
       return { value, result: value };
     });
   }
 
   return Response.json(
-    { now: now.toISOString(), dryRun, ...result, cron: status },
+    { now: now.toISOString(), dryRun, ...result, schedule, cron: status },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

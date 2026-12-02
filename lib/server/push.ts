@@ -174,6 +174,130 @@ async function plan(now: Date, subs: Subscriptions): Promise<Planned[]> {
   return planned;
 }
 
+// ---------------------------------------------------------------------------
+// 時刻ちょうどの実行の予約 (QStash の「この時刻に呼んで」を使う)
+//
+// 5 分おきの定期実行だけだと、授業の時刻が 5 分きざみでないとき最大 5 分ずれる。
+// そこで定期実行のたびに、少し先の「通知を送る時刻」(授業の 5 分前・開始時刻) を集め、
+// その時刻ちょうどにこの API を呼んでもらうよう QStash に予約する。
+// 予約は時刻ごとに 1 回なので、利用者が増えても回数はほとんど増えない。
+// ---------------------------------------------------------------------------
+
+/** 何分先までの通知時刻を予約するか */
+const LOOKAHEAD_MIN = 30;
+const SCHEDULED = "push-scheduled";
+
+export function exactSchedulingConfigured(): boolean {
+  return Boolean(process.env.QSTASH_TOKEN);
+}
+
+/** 日本時間の日付と HH:MM を、実際の時刻 (ミリ秒) にする */
+function tokyoToEpoch(dateKey: string, hhmm: string): number {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const [h, min] = hhmm.split(":").map(Number);
+  return Date.UTC(y, m - 1, d, h, min) - 9 * 60 * 60 * 1000;
+}
+
+/** これから LOOKAHEAD_MIN 分以内に通知を送る時刻 (重複なし、ミリ秒) */
+async function upcomingSendTimes(
+  now: Date,
+  subs: Subscriptions,
+): Promise<number[]> {
+  const { dateKey } = tokyoNow(now);
+  const t = now.getTime();
+  const times = new Set<number>();
+  for (const studentId of Object.keys(subs)) {
+    const timetables = await listMyTimetables({ studentId, name: "" });
+    for (const cls of expandTimetables(timetables, dateKey, dateKey)) {
+      const start = tokyoToEpoch(dateKey, cls.start);
+      for (const at of [start - CLASS_NOTIFY_BEFORE_MIN * 60_000, start]) {
+        if (at > t && at <= t + LOOKAHEAD_MIN * 60_000) times.add(at);
+      }
+    }
+  }
+  return [...times].sort((a, b) => a - b);
+}
+
+export type ScheduleResult = {
+  configured: boolean;
+  /** 予約が必要な時刻 (ISO) */
+  upcoming: string[];
+  /** 今回新しく予約した時刻 (ISO) */
+  booked: string[];
+  failed: number;
+};
+
+/**
+ * 少し先の通知時刻を、QStash に「その時刻ちょうどに呼んで」と予約する。
+ * origin はこのサイトの URL (https://〜)。dryRun なら予約せずに時刻だけ返す。
+ */
+export async function scheduleExactRuns(
+  origin: string,
+  now = new Date(),
+  { dryRun = false } = {},
+): Promise<ScheduleResult> {
+  const subs = await readData<Subscriptions>(SUBS, {});
+  const upcoming = await upcomingSendTimes(now, subs);
+  const result: ScheduleResult = {
+    configured: exactSchedulingConfigured(),
+    upcoming: upcoming.map((t) => new Date(t).toISOString()),
+    booked: [],
+    failed: 0,
+  };
+  if (dryRun || !result.configured || upcoming.length === 0) return result;
+
+  // まだ予約していない時刻だけを選んで、予約済みにしておく
+  const toBook = await updateData<Record<string, number>, number[]>(
+    SCHEDULED,
+    {},
+    (rec) => {
+      const value: Record<string, number> = {};
+      for (const [k, at] of Object.entries(rec)) {
+        if (Number(k) > now.getTime() - 24 * 60 * 60 * 1000) value[k] = at;
+      }
+      const fresh = upcoming.filter((t) => !value[String(t)]);
+      for (const t of fresh) value[String(t)] = now.getTime();
+      return { value, result: fresh };
+    },
+  );
+
+  const base = (process.env.QSTASH_URL || "https://qstash.upstash.io").replace(/\/$/, "");
+  const failedTimes: number[] = [];
+  for (const at of toBook) {
+    try {
+      const res = await fetch(
+        `${base}/v2/publish/${origin}/api/cron/class-reminders`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${process.env.QSTASH_TOKEN}`,
+            "Upstash-Not-Before": String(Math.floor(at / 1000)),
+            "Upstash-Forward-Authorization": `Bearer ${process.env.CRON_SECRET}`,
+            // 予約した時刻 (呼ばれたときの遅れを記録するため)
+            "Upstash-Forward-X-Exact-At": String(at),
+            "Upstash-Deduplication-Id": `kz-class-run-${at}`,
+            "Upstash-Retries": "2",
+          },
+        },
+      );
+      if (res.ok) result.booked.push(new Date(at).toISOString());
+      else failedTimes.push(at);
+    } catch {
+      failedTimes.push(at);
+    }
+  }
+  // 予約に失敗した時刻は、次の定期実行でもう一度予約する
+  if (failedTimes.length > 0) {
+    result.failed = failedTimes.length;
+    await updateData<Record<string, number>, void>(SCHEDULED, {}, (rec) => {
+      const value = { ...rec };
+      for (const t of failedTimes) delete value[String(t)];
+      return { value, result: undefined };
+    });
+  }
+  return result;
+}
+
 export type SendResult = {
   checkedUsers: number;
   notifications: number;
