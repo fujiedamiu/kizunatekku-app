@@ -14,6 +14,21 @@ const SW_URL = "/sw.js";
 let pushActive = false;
 export const isPushActive = () => pushActive;
 
+/**
+ * 授業の通知をサーバー (プッシュ通知) に任せてよいか。
+ * プッシュ通知が使えて通知が許可されているブラウザなら true。
+ * 起動直後でまだ登録の確認が終わっていなくても、すぐ判断できるようにしている
+ * (起動直後に画面からも通知を出して、同じ通知が重なるのを防ぐ)。
+ */
+export function pushHandlesClassNotifications(): boolean {
+  if (pushActive) return true;
+  return (
+    pushSupported() &&
+    Boolean(VAPID_PUBLIC_KEY) &&
+    Notification.permission === "granted"
+  );
+}
+
 export type PushStatus =
   | "on"
   /** このブラウザはプッシュ通知に対応していない */
