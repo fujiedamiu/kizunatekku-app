@@ -46,7 +46,7 @@ const vi: Messages = {
   "menu.timetableManage": "Tạo / tìm thời khóa biểu",
   "menu.settings": "Cài đặt",
   "menu.language": "Ngôn ngữ",
-  "menu.classNotify": "Thông báo tiết học (trước 5 phút · lúc bắt đầu)",
+  "menu.classNotify": "Thông báo tiết học (lúc bắt đầu)",
   "menu.on": "Bật",
   "menu.off": "Tắt",
   "menu.logout": "Đăng xuất",

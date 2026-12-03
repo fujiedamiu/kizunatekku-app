@@ -155,17 +155,10 @@ export function dueClassReminders(
 ): DueClassReminder[] {
   const due: DueClassReminder[] = [];
   const t = now.getTime();
+  // 授業の通知は開始時刻の 1 回だけ (5 分前の通知はしない)
   for (const c of classes) {
     const start = classStart(c).getTime();
-    const before = start - CLASS_NOTIFY_BEFORE_MIN * 60_000;
-    if (t >= before && t < start) {
-      due.push({
-        key: `class|${c.id}|${c.start}|before`,
-        cls: c,
-        phase: "before",
-        minutesLeft: Math.ceil((start - t) / 60_000),
-      });
-    } else if (t >= start && t < start + CLASS_START_GRACE_MIN * 60_000) {
+    if (t >= start && t < start + CLASS_START_GRACE_MIN * 60_000) {
       due.push({
         key: `class|${c.id}|${c.start}|start`,
         cls: c,

@@ -46,7 +46,7 @@ const ko: Messages = {
   "menu.timetableManage": "시간표 만들기·찾기",
   "menu.settings": "설정",
   "menu.language": "언어",
-  "menu.classNotify": "수업 알림 (5분 전·시작 시)",
+  "menu.classNotify": "수업 알림 (시작 시)",
   "menu.on": "켬",
   "menu.off": "끔",
   "menu.logout": "로그아웃",

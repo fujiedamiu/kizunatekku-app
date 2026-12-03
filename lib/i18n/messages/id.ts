@@ -47,7 +47,7 @@ const id: Messages = {
   "menu.timetableManage": "Buat / cari jadwal kuliah",
   "menu.settings": "Pengaturan",
   "menu.language": "Bahasa",
-  "menu.classNotify": "Notifikasi kelas (5 menit sebelum & saat mulai)",
+  "menu.classNotify": "Notifikasi kelas (saat mulai)",
   "menu.on": "Aktif",
   "menu.off": "Nonaktif",
   "menu.logout": "Keluar",

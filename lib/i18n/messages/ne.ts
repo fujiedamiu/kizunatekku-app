@@ -47,7 +47,7 @@ const ne: Messages = {
   "menu.timetableManage": "समय तालिका बनाउनुहोस् / खोज्नुहोस्",
   "menu.settings": "सेटिङ",
   "menu.language": "भाषा",
-  "menu.classNotify": "कक्षाको सूचना (५ मिनेट अघि · सुरु हुँदा)",
+  "menu.classNotify": "कक्षाको सूचना (सुरु हुँदा)",
   "menu.on": "खुला",
   "menu.off": "बन्द",
   "menu.logout": "लगआउट",

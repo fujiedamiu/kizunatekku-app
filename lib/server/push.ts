@@ -1,7 +1,6 @@
 import webpush from "web-push";
 import { isLang, translator, type Lang } from "../i18n/core";
 import {
-  CLASS_NOTIFY_BEFORE_MIN,
   classReminderText,
   mergeSameTimeReminders,
   type DueClassReminder,
@@ -15,7 +14,7 @@ import { listMyTimetables } from "./timetables";
  *
  * - ブラウザごとの「通知の届け先」(PushSubscription) を学籍番号ごとに保存する
  * - 定期実行 (/api/cron/class-reminders) から sendClassReminders を呼び、
- *   授業の 5 分前と開始時刻に通知を送る
+ *   授業の開始時刻に通知を送る
  */
 
 export type StoredSubscription = {
@@ -34,8 +33,6 @@ const SENT_KEEP_MS = 2 * 24 * 60 * 60 * 1000;
 
 /** 開始のお知らせを、開始から何分後まで送るか (定期実行が少し遅れても届くように) */
 const START_GRACE_MIN = 10;
-/** 「5分前」の判定に持たせる余裕 (定期実行のずれの分) */
-const BEFORE_SLACK_MIN = 0.5;
 
 const TIME_ZONE = "Asia/Tokyo";
 
@@ -174,17 +171,8 @@ async function plan(now: Date, subs: Subscriptions): Promise<Planned[]> {
     const due: DueClassReminder[] = [];
     for (const cls of expandTimetables(timetables, dateKey, dateKey)) {
       const diff = toMinutes(cls.start) - minutes; // 開始までの分
-      if (diff > 0 && diff <= CLASS_NOTIFY_BEFORE_MIN + BEFORE_SLACK_MIN) {
-        due.push({
-          key: `class|${cls.id}|${cls.start}|before`,
-          cls,
-          phase: "before",
-          minutesLeft: Math.min(
-            CLASS_NOTIFY_BEFORE_MIN,
-            Math.max(1, Math.round(diff)),
-          ),
-        });
-      } else if (diff <= 0 && diff > -START_GRACE_MIN) {
+      // 授業の通知は開始時刻の 1 回だけ (5 分前の通知はしない)
+      if (diff <= 0 && diff > -START_GRACE_MIN) {
         due.push({
           key: `class|${cls.id}|${cls.start}|start`,
           cls,
@@ -236,10 +224,9 @@ async function upcomingSendTimes(
   for (const studentId of Object.keys(subs)) {
     const timetables = await listMyTimetables({ studentId, name: "" });
     for (const cls of expandTimetables(timetables, dateKey, dateKey)) {
-      const start = tokyoToEpoch(dateKey, cls.start);
-      for (const at of [start - CLASS_NOTIFY_BEFORE_MIN * 60_000, start]) {
-        if (at > t && at <= t + LOOKAHEAD_MIN * 60_000) times.add(at);
-      }
+      // 通知は授業の開始時刻だけなので、予約するのも開始時刻だけ
+      const at = tokyoToEpoch(dateKey, cls.start);
+      if (at > t && at <= t + LOOKAHEAD_MIN * 60_000) times.add(at);
     }
   }
   return [...times].sort((a, b) => a - b);

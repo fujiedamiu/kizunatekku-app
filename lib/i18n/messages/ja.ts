@@ -51,7 +51,7 @@ const ja = {
   "menu.timetableManage": "時間割の作成・検索",
   "menu.settings": "設定",
   "menu.language": "言語",
-  "menu.classNotify": "授業の通知（5分前・開始時）",
+  "menu.classNotify": "授業の通知（開始時）",
   "menu.on": "オン",
   "menu.off": "オフ",
   "menu.logout": "ログアウト",

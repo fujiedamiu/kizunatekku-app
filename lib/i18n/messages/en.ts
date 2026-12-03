@@ -46,7 +46,7 @@ const en: Messages = {
   "menu.timetableManage": "Create / find timetables",
   "menu.settings": "Settings",
   "menu.language": "Language",
-  "menu.classNotify": "Class alerts (5 min before & at start)",
+  "menu.classNotify": "Class alerts (at start)",
   "menu.on": "On",
   "menu.off": "Off",
   "menu.logout": "Log out",

@@ -46,7 +46,7 @@ const zhTW: Messages = {
   "menu.timetableManage": "建立 / 搜尋課表",
   "menu.settings": "設定",
   "menu.language": "語言",
-  "menu.classNotify": "上課提醒（開始前5分鐘・開始時）",
+  "menu.classNotify": "上課提醒（開始時）",
   "menu.on": "開",
   "menu.off": "關",
   "menu.logout": "登出",

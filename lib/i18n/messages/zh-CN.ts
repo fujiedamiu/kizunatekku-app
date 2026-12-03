@@ -46,7 +46,7 @@ const zhCN: Messages = {
   "menu.timetableManage": "创建 / 搜索课表",
   "menu.settings": "设置",
   "menu.language": "语言",
-  "menu.classNotify": "上课提醒（开始前5分钟・开始时）",
+  "menu.classNotify": "上课提醒（开始时）",
   "menu.on": "开",
   "menu.off": "关",
   "menu.logout": "退出登录",
