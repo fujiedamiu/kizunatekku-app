@@ -4,6 +4,7 @@ import {
   pushConfigured,
   scheduleExactRuns,
   sendClassReminders,
+  subscriptionSummary,
 } from "@/lib/server/push";
 
 /** 定期実行が動いているか確かめるための記録 */
@@ -84,8 +85,11 @@ async function handle(request: Request) {
     });
   }
 
+  // 確認用 (dryRun のときだけ)：人ごとの通知の届け先の数
+  const devices = dryRun ? await subscriptionSummary() : undefined;
+
   return Response.json(
-    { now: now.toISOString(), dryRun, ...result, schedule, cron: status },
+    { now: now.toISOString(), dryRun, ...result, schedule, cron: status, devices },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

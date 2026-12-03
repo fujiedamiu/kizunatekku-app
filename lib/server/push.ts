@@ -106,6 +106,33 @@ export function deletePushSubscription(endpoint: string) {
   });
 }
 
+/**
+ * 確認用：人ごとに、通知の届け先 (端末・ブラウザ) がいくつ登録されているか。
+ * 学籍番号は下 2 桁だけ、届け先は通知サービスの種類 (Google / Apple / Microsoft など) だけを返す。
+ */
+export async function subscriptionSummary(): Promise<
+  Record<string, { count: number; services: string[]; langs: string[]; updated: string[] }>
+> {
+  const subs = await readData<Subscriptions>(SUBS, {});
+  const out: Record<string, { count: number; services: string[]; langs: string[]; updated: string[] }> = {};
+  for (const [id, list] of Object.entries(subs)) {
+    out[`…${id.slice(-2)}`] = {
+      count: list.length,
+      services: list.map((s) => {
+        const host = new URL(s.endpoint).hostname;
+        if (host.includes("googleapis")) return "Google (Chrome・Android)";
+        if (host.includes("apple")) return "Apple (iPhone・Safari)";
+        if (host.includes("windows") || host.includes("notify")) return "Microsoft (Edge)";
+        if (host.includes("mozilla")) return "Mozilla (Firefox)";
+        return host;
+      }),
+      langs: list.map((s) => s.lang),
+      updated: list.map((s) => s.updatedAt),
+    };
+  }
+  return out;
+}
+
 /** 日本時間の今日の日付 (YYYY-MM-DD) と、0 時からの経過分 */
 function tokyoNow(now: Date): { dateKey: string; minutes: number } {
   const parts = Object.fromEntries(
