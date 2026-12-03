@@ -174,7 +174,36 @@ export function dueClassReminders(
       });
     }
   }
-  return due;
+  return mergeSameTimeReminders(due);
+}
+
+/**
+ * 同じ日・同じ開始時刻・同じ種類 (5分前 / 開始) の通知を 1 つにまとめる。
+ * 時間割を 2 つ以上表示していて、同じ時間の授業が重なっていても通知は 1 回だけにする。
+ * 科目名・教室が違うときは「・」でつなげて 1 つの通知に入れる。
+ */
+export function mergeSameTimeReminders(
+  list: DueClassReminder[],
+): DueClassReminder[] {
+  const merged = new Map<string, DueClassReminder>();
+  const joinUnique = (a: string | undefined, b: string | undefined) => {
+    if (!b) return a;
+    if (!a) return b;
+    return a.split("・").includes(b) ? a : `${a}・${b}`;
+  };
+  for (const r of list) {
+    const k = `${r.cls.date}|${r.cls.start}|${r.phase}`;
+    const prev = merged.get(k);
+    if (!prev) {
+      merged.set(k, { ...r, key: `class|${k}`, cls: { ...r.cls } });
+      continue;
+    }
+    prev.cls.subject = joinUnique(prev.cls.subject, r.cls.subject) ?? "";
+    prev.cls.room = joinUnique(prev.cls.room, r.cls.room);
+    // 終わりの時刻は遅いほうに合わせる
+    if (r.cls.end > prev.cls.end) prev.cls.end = r.cls.end;
+  }
+  return [...merged.values()];
 }
 
 export function classReminderText(

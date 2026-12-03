@@ -3,6 +3,7 @@ import { isLang, translator, type Lang } from "../i18n/core";
 import {
   CLASS_NOTIFY_BEFORE_MIN,
   classReminderText,
+  mergeSameTimeReminders,
   type DueClassReminder,
 } from "../notifications";
 import { expandTimetables } from "../timetable";
@@ -143,32 +144,31 @@ async function plan(now: Date, subs: Subscriptions): Promise<Planned[]> {
   const planned: Planned[] = [];
   for (const studentId of Object.keys(subs)) {
     const timetables = await listMyTimetables({ studentId, name: "" });
+    const due: DueClassReminder[] = [];
     for (const cls of expandTimetables(timetables, dateKey, dateKey)) {
       const diff = toMinutes(cls.start) - minutes; // 開始までの分
       if (diff > 0 && diff <= CLASS_NOTIFY_BEFORE_MIN + BEFORE_SLACK_MIN) {
-        planned.push({
-          studentId,
-          reminder: {
-            key: `class|${cls.id}|${cls.start}|before`,
-            cls,
-            phase: "before",
-            minutesLeft: Math.min(
-              CLASS_NOTIFY_BEFORE_MIN,
-              Math.max(1, Math.round(diff)),
-            ),
-          },
+        due.push({
+          key: `class|${cls.id}|${cls.start}|before`,
+          cls,
+          phase: "before",
+          minutesLeft: Math.min(
+            CLASS_NOTIFY_BEFORE_MIN,
+            Math.max(1, Math.round(diff)),
+          ),
         });
       } else if (diff <= 0 && diff > -START_GRACE_MIN) {
-        planned.push({
-          studentId,
-          reminder: {
-            key: `class|${cls.id}|${cls.start}|start`,
-            cls,
-            phase: "start",
-            minutesLeft: 0,
-          },
+        due.push({
+          key: `class|${cls.id}|${cls.start}|start`,
+          cls,
+          phase: "start",
+          minutesLeft: 0,
         });
       }
+    }
+    // 時間割が重なって同じ時刻の授業が 2 つ以上あっても、通知は 1 つにまとめる
+    for (const reminder of mergeSameTimeReminders(due)) {
+      planned.push({ studentId, reminder });
     }
   }
   return planned;
